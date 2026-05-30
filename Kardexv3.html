@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kardex Virtual — REVO Bellatin</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+
+<!-- ════════════════════ HEADER ════════════════════ -->
+<header>
+    <div class="header-brand">
+        <span class="logo-badge">REVO</span>
+        <div class="header-title">
+            <h1>KARDEX VIRTUAL</h1>
+            <p>Control de Inventarios — Sedes Bellatin</p>
+        </div>
+    </div>
+    <div class="header-actions">
+        <button class="btn btn-ghost btn-sm" onclick="switchTab('admin')">⚙️ Configurar</button>
+        <button class="btn btn-ghost btn-sm" onclick="exportarCSV()">📊 Export CSV</button>
+        <button class="btn btn-primary btn-sm" onclick="exportarDatos()">📦 Export JSON</button>
+        <label class="btn btn-success btn-sm">
+            📥 Importar JSON
+            <input type="file" id="importFile" accept=".json" onchange="importarDatos(event)" class="hidden">
+        </label>
+    </div>
+</header>
+
+<!-- ════════════════════ MAIN ════════════════════ -->
+<main>
+    <!-- TABS -->
+    <div class="tabs-bar">
+        <button onclick="switchTab('registro')" id="tab-registro" class="tab-btn tab-active">📝 Registrar</button>
+        <button onclick="switchTab('historial')" id="tab-historial" class="tab-btn">📋 Historial</button>
+        <button onclick="switchTab('stock')" id="tab-stock" class="tab-btn">📦 Stock</button>
+        <button onclick="switchTab('dashboard')" id="tab-dashboard" class="tab-btn">📊 Dashboard</button>
+        <button onclick="switchTab('admin')" id="tab-admin" class="tab-btn">⚙️ Administrar</button>
+    </div>
+
+    <!-- ════ TAB: REGISTRO ════ -->
+    <section id="content-registro" class="tab-content block">
+        <div class="card" style="max-width:680px; margin:0 auto;">
+            <div class="card-title">
+                Nuevo Movimiento de Almacén
+                <span class="section-subtitle">Campos marcados con * son requeridos</span>
+            </div>
+
+            <div id="formAlert" class="hidden" style="background:rgba(239,68,68,0.1); border:1px solid rgba(239,68,68,0.3); color:#f87171; border-radius:6px; padding:10px 14px; margin-bottom:16px; font-size:13px;"></div>
+
+            <form id="kardexForm" autocomplete="off">
+                <div class="form-grid">
+                    <div class="field">
+                        <label>Sede de Operación *</label>
+                        <select id="sede" required></select>
+                    </div>
+                    <div class="field">
+                        <label>Producto / Artículo (Escribe para buscar) *</label>
+                        <input type="text" id="sku" list="listaProductosDatalist" placeholder="Escribe SKU o nombre..." required>
+                        <datalist id="listaProductosDatalist"></datalist>
+                    </div>
+                </div>
+
+                <div class="form-grid" style="margin-top:14px;">
+                    <div class="field">
+                        <label>Tipo de Operación *</label>
+                        <select id="tipoOperacion" required>
+                            <option value="Ingreso">⬆️ Ingreso (Compra / Producción)</option>
+                            <option value="Salida por Venta">⬇️ Salida por Venta</option>
+                            <option value="Salida por Traslado">🔄 Traslado Interno</option>
+                            <option value="Salida por Merma">⚠️ Merma / Daño</option>
+                            <option value="Ajuste Positivo">➕ Ajuste de Inventario (+)</option>
+                            <option value="Ajuste Negativo">➖ Ajuste de Inventario (−)</option>
+                        </select>
+                    </div>
+                    <div class="field field-warn hidden" id="wrapperSedeDestino">
+                        <label>🎯 Sede Destino *</label>
+                        <select id="sedeDestino"></select>
+                    </div>
+                </div>
+
+                <div class="form-grid" style="margin-top:14px;">
+                    <div class="field">
+                        <label>Cantidad *</label>
+                        <input type="number" id="cantidad" min="0.01" step="any" required placeholder="Ej. 50">
+                    </div>
+                    <div class="field">
+                        <label>Documento de Referencia *</label>
+                        <input type="text" id="documento" required placeholder="Ej. FT-001, Guía-102">
+                    </div>
+                </div>
+
+                <div class="field" style="margin-top:14px;">
+                    <label>Observación (opcional)</label>
+                    <input type="text" id="observacion" placeholder="Notas adicionales del movimiento">
+                </div>
+
+                <div style="display:flex; gap:10px; margin-top:20px;">
+                    <button type="submit" class="btn btn-primary" style="flex:1; justify-content:center; padding:11px;">
+                        💾 Registrar en el Sistema
+                    </button>
+                    <button type="button" class="btn btn-ghost" onclick="document.getElementById('kardexForm').reset(); AppCore.evaluarCamposTraslado();">
+                        Limpiar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </section>
+
+    <!-- ════ TAB: HISTORIAL ════ -->
+    <section id="content-historial" class="tab-content">
+        <div class="card">
+            <div class="card-title">
+                Historial Global de Movimientos
+                <div class="filters-row">
+                    <select id="filtroSede" onchange="HistorialModule.filtrar()"></select>
+                    <select id="filtroSku" onchange="HistorialModule.filtrar()"></select>
+                    <select id="filtroTipo" onchange="HistorialModule.filtrar()">
+                        <option value="">Todos los Tipos</option>
+                        <option value="Ingreso">Ingreso</option>
+                        <option value="Salida por Venta">Salida por Venta</option>
+                        <option value="Salida por Traslado">Salida por Traslado</option>
+                        <option value="Entrada por Traslado">Entrada por Traslado</option>
+                        <option value="Salida por Merma">Salida por Merma</option>
+                        <option value="Ajuste Positivo">Ajuste Positivo</option>
+                        <option value="Ajuste Negativo">Ajuste Negativo</option>
+                    </select>
+                    <input type="text" id="filtroBusqueda" placeholder="🔍 Buscar documento u obs…" oninput="HistorialModule.filtrar()" style="min-width:160px;">
+                    <button class="btn btn-ghost btn-sm" onclick="HistorialModule.limpiarFiltros()">✕ Limpiar</button>
+                    <span id="contadorMovimientos" class="text-muted" style="font-size:12px; white-space:nowrap;"></span>
+                </div>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th style="cursor:pointer" onclick="ordenarHistorial('fecha')">Fecha / Hora ↕</th>
+                            <th style="cursor:pointer" onclick="ordenarHistorial('sede')">Sede ↕</th>
+                            <th>Código</th>
+                            <th>Producto</th>
+                            <th>Operación</th>
+                            <th class="text-right">Ingresos</th>
+                            <th class="text-right">Salidas</th>
+                            <th>Documento</th>
+                            <th>Obs.</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="tablaHistorial"></tbody>
+                </table>
+            </div>
+            
+            <!-- CONTROLES DE PAGINACIÓN -->
+            <div class="pagination-container" style="display: flex; justify-content: space-between; align-items: center; margin-top: 16px; padding: 4px;">
+                <div id="paginacionInfo" style="color: var(--muted); font-size: 12px;">Mostrando 0-0 de 0 registros</div>
+                <div class="pagination-buttons" style="display: flex; gap: 8px;">
+                    <button id="btnPrevPage" class="btn btn-ghost btn-sm" onclick="HistorialModule.cambiarPagina(-1)">◀ Anterior</button>
+                    <button id="btnNextPage" class="btn btn-ghost btn-sm" onclick="HistorialModule.cambiarPagina(1)">Siguiente ▶</button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ════ TAB: STOCK ════ -->
+    <section id="content-stock" class="tab-content">
+        <div class="card">
+            <div class="card-title">
+                Disponibilidad en Tiempo Real por Sucursal
+                <div class="filters-row">
+                    <input type="text" id="filtroStockProducto" placeholder="🔍 Filtrar producto o código…" oninput="renderizarStock()" style="min-width:200px;">
+                    <label style="display:flex; align-items:center; gap:6px; font-size:12px; color:var(--muted); cursor:pointer;">
+                        <input type="checkbox" id="ocultarCeros" onchange="renderizarStock()" style="width:auto;"> Ocultar stock en 0
+                    </label>
+                    <button class="btn btn-ghost btn-sm" onclick="renderizarStock()">↻ Actualizar</button>
+                </div>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead><tr id="cabeceraStock"></tr></thead>
+                    <tbody id="tablaStock"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- ════ TAB: DASHBOARD ════ -->
+    <section id="content-dashboard" class="tab-content">
+        <div class="stats-grid" id="statsGrid"></div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
+            <div class="card">
+                <div class="card-title" style="font-size:13px;">Top Movimientos por Sede</div>
+                <div id="chartSedes"></div>
+            </div>
+            <div class="card">
+                <div class="card-title" style="font-size:13px;">Últimos 10 Movimientos</div>
+                <div id="ultimosMovimientos"></div>
+            </div>
+        </div>
+        <div class="card" style="margin-top:16px;">
+            <div class="card-title" style="font-size:13px;">Productos con Stock Bajo o Negativo</div>
+            <div id="alertasStock"></div>
+        </div>
+    </section>
+
+    <!-- ════ TAB: ADMIN ════ -->
+    <section id="content-admin" class="tab-content">
+        <div class="admin-grid">
+            <!-- SEDES -->
+            <div class="card">
+                <div class="card-title" style="font-size:13px;">Gestión de Sedes</div>
+                <div style="display:flex; gap:8px; margin-bottom:14px;">
+                    <input type="text" id="nuevaSede" placeholder="Nombre de la nueva sede…" class="field" style="flex:1; padding:8px 12px; background:var(--surface2); border:1px solid var(--border); color:var(--text); border-radius:6px; font-family:var(--sans); font-size:13px;">
+                    <button class="btn btn-primary btn-sm" onclick="agregarSede()">+ Agregar</button>
+                </div>
+                <div id="listaSedes"></div>
+            </div>
+            <!-- PRODUCTOS -->
+            <div class="card">
+                <div class="card-title" style="font-size:13px;">Gestión de Productos</div>
+                <div style="display:grid; grid-template-columns:1fr 2fr; gap:8px; margin-bottom:14px;">
+                    <input type="text" id="nuevoSku" placeholder="SKU" class="field" style="padding:8px 12px; background:var(--surface2); border:1px solid var(--border); color:var(--text); border-radius:6px; font-family:var(--mono); font-size:12px;">
+                    <input type="text" id="nuevoNombre" placeholder="Nombre del producto" class="field" style="padding:8px 12px; background:var(--surface2); border:1px solid var(--border); color:var(--text); border-radius:6px; font-family:var(--sans); font-size:13px;">
+                </div>
+                <button class="btn btn-primary btn-sm" style="margin-bottom:14px; width:100%; justify-content:center;" onclick="agregarProducto()">+ Agregar Producto</button>
+                <div id="listaProductos"></div>
+            </div>
+        </div>
+        <!-- PELIGRO -->
+        <div class="card" style="margin-top:16px; border-color:rgba(239,68,68,0.2);">
+            <div class="card-title" style="font-size:13px; color:#f87171;">⚠️ Zona de Peligro</div>
+            <p style="color:var(--muted); font-size:12px; margin-bottom:14px;">Estas acciones son irreversibles. Asegúrate de exportar un respaldo antes de continuar.</p>
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                <button class="btn btn-danger-ghost btn-sm" onclick="confirmarLimpiarHistorial()">🗑 Borrar Todo el Historial</button>
+                <button class="btn btn-ghost btn-sm" onclick="exportarDatos()">📦 Crear Respaldo JSON</button>
+            </div>
+        </div>
+    </section>
+</main>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<!-- MODAL CONFIRMACIÓN BORRAR -->
+<div class="modal-overlay" id="modalConfirm">
+    <div class="modal">
+        <h3 id="modalTitle">Confirmar acción</h3>
+        <p id="modalBody" style="color:var(--muted); font-size:13px; line-height:1.6;"></p>
+        <div class="modal-actions">
+            <button class="btn btn-ghost" onclick="cerrarModal()">Cancelar</button>
+            <button class="btn btn-danger-ghost" id="modalConfirmBtn">Confirmar</button>
+        </div>
+    </div>
+</div>
+<script src="juste.js"></script>
+</body>
+</html>
